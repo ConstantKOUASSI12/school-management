@@ -16,6 +16,8 @@ def create_app(clock: Optional[Callable[[], datetime]] = None) -> Flask:
     """
     app = Flask(__name__)
     app.json.sort_keys = False
+    # /school et /school/ désignent la même ressource (doit précéder l'ajout des routes).
+    app.url_map.strict_slashes = False
 
     app.extensions["container"] = build_container(clock or datetime.now)
 
