@@ -1,8 +1,9 @@
 from dataclasses import replace
-from typing import List
+from typing import Dict, List, Optional
 
 from app.errors import NotFoundError
 from app.models.student import Student
+from app.pagination import Page, PageRequest
 from app.repositories.student_repository import StudentRepository
 from app.services.school_service import SchoolService
 from app.validators.student_validator import validate_student_payload
@@ -18,7 +19,14 @@ class StudentService:
         data = validate_student_payload(payload)
         return self._repository.save(Student(school_id=school.id, **data))
 
-    def list(self, school_id: str) -> List[Student]:
+    def list(
+        self, school_id: str, request: PageRequest, filters: Optional[Dict[str, str]] = None
+    ) -> Page[Student]:
+        self._school_service.get(school_id)
+        return self._repository.find_page_by_school(school_id, request, filters or {})
+
+    def list_all(self, school_id: str) -> List[Student]:
+        """Tous les étudiants de l'école, sans pagination (calcul de présence)."""
         self._school_service.get(school_id)
         return self._repository.list_by_school(school_id)
 

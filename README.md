@@ -43,18 +43,18 @@ Pour utiliser un autre fichier : `DATABASE_PATH=/chemin/vers/base.db python run.
 | GET | `/docs` | Documentation Swagger UI | 200 |
 | GET | `/openapi.json` | Spécification OpenAPI 3 | 200 |
 | POST | `/school` | Créer une école | 201, 415, 422 |
-| GET | `/school` | Lister les écoles | 200 |
+| GET | `/school` | Lister les écoles (paginé, filtre `?name=`) | 200, 400 |
 | GET | `/school/<school_id>` | Consulter une école | 200, 404 |
 | PUT / PATCH | `/school/<school_id>` | Modifier le nom d'une école | 200, 404, 415, 422 |
 | DELETE | `/school/<school_id>` | Supprimer une école et ses étudiants | 204, 404 |
 | POST | `/school/<school_id>/student` | Créer un étudiant | 201, 404, 415, 422 |
-| GET | `/school/<school_id>/student` | Lister les étudiants de l'école | 200, 404 |
+| GET | `/school/<school_id>/student` | Lister les étudiants (paginé, filtres `?first_name=`, `?last_name=`) | 200, 400, 404 |
 | GET | `/school/<school_id>/student/<student_id>` | Consulter un étudiant | 200, 404 |
 | PUT | `/school/<school_id>/student/<student_id>` | Remplacer toutes les données d'un étudiant | 200, 404, 415, 422 |
 | PATCH | `/school/<school_id>/student/<student_id>` | Modifier seulement les champs envoyés | 200, 404, 415, 422 |
 | DELETE | `/school/<school_id>/student/<student_id>` | Supprimer un étudiant | 204, 404 |
-| GET | `/school/<school_id>/in` | Étudiants présents (déjà arrivés et pas encore partis) | 200, 400, 404 |
-| GET | `/school/<school_id>/out` | Étudiants absents (pas encore arrivés ou déjà partis) | 200, 400, 404 |
+| GET | `/school/<school_id>/in` | Étudiants présents (déjà arrivés et pas encore partis), paginé | 200, 400, 404 |
+| GET | `/school/<school_id>/out` | Étudiants absents (pas encore arrivés ou déjà partis), paginé | 200, 400, 404 |
 
 Les créations renvoient `201 Created` avec un en-tête `Location` pointant vers la ressource,
 les suppressions `204 No Content`.
@@ -66,6 +66,31 @@ Les URI fonctionnent avec ou sans `/` final (`/school` et `/school/` sont équiv
 `?at=2026-12-16T10:30` (ISO 8601) permet d'interroger un autre instant.
 
 Un étudiant est présent si `arrival <= heure < departure` pour le jour de la semaine concerné.
+
+## Pagination
+
+Les 4 listes (`/school`, `/school/<id>/student`, `/in`, `/out`) sont paginées :
+
+- `?page=` : numéro de page, à partir de 1 (défaut `1`) ;
+- `?page_size=` : résultats par page, de 1 à 100 (défaut `10`).
+
+Une valeur invalide renvoie `400`. Au-delà de la dernière page, la liste est vide.
+`count` donne le nombre **total** de résultats, `total_pages` le nombre de pages.
+Le bloc `links` permet de naviguer ; `previous` et `next` valent `null` s'ils n'existent pas :
+
+```json
+"links": {
+  "self":     {"uri": 2, "url": "/school?page=2&page_size=10&name=lycee", "method": "GET"},
+  "first":    {"uri": 1, "url": "/school?page=1&page_size=10&name=lycee", "method": "GET"},
+  "previous": {"uri": 1, "url": "/school?page=1&page_size=10&name=lycee", "method": "GET"},
+  "next":     {"uri": 3, "url": "/school?page=3&page_size=10&name=lycee", "method": "GET"},
+  "last":     {"uri": 3, "url": "/school?page=3&page_size=10&name=lycee", "method": "GET"}
+}
+```
+
+Les filtres (`name`, `first_name`, `last_name` : « contient », sans tenir compte de la casse)
+sont repris dans chaque lien. Pour `/in` et `/out`, les liens reprennent aussi l'instant `at`
+utilisé : toutes les pages décrivent le même moment.
 
 ## Exemples
 
@@ -93,6 +118,7 @@ curl -X PATCH localhost:5000/school/<school_id>/student/<student_id> \
 curl -X DELETE localhost:5000/school/<school_id>/student/<student_id>
 
 curl localhost:5000/school/<school_id>/in
+curl "localhost:5000/school?name=lycee&page=2&page_size=5"
 curl localhost:5000/school/<school_id>/out?at=2026-12-16T18:00
 ```
 
@@ -109,10 +135,20 @@ Réponse de `/in` :
   "status": "in",
   "at": "2026-12-16T10:00:00",
   "count": 1,
+  "page": 1,
+  "page_size": 10,
+  "total_pages": 1,
   "students": [
     {"id": "…", "first_name": "Jean", "last_name": "Kouassi",
      "today": {"day": "wednesday", "arrival": "08:00", "departure": "12:00"}}
-  ]
+  ],
+  "links": {
+    "self":     {"uri": 1, "url": "/school/…/in?page=1&page_size=10&at=2026-12-16T10:00:00", "method": "GET"},
+    "first":    {"uri": 1, "url": "/school/…/in?page=1&page_size=10&at=2026-12-16T10:00:00", "method": "GET"},
+    "previous": null,
+    "next":     null,
+    "last":     {"uri": 1, "url": "/school/…/in?page=1&page_size=10&at=2026-12-16T10:00:00", "method": "GET"}
+  }
 }
 ```
 
@@ -123,6 +159,7 @@ app/
 ├── __init__.py          # application factory create_app()
 ├── container.py         # injection de dépendances (dépôts → services)
 ├── errors.py            # exceptions métier + gestionnaires d'erreurs JSON
+├── pagination.py        # PageRequest / Page (indépendant de HTTP)
 ├── database.py          # connexion SQLite et création du schéma
 ├── schema.sql           # tables schools, students, schedules
 ├── docs/                # spécification OpenAPI (Swagger)
@@ -130,7 +167,7 @@ app/
 ├── validators/          # validation des corps de requête
 ├── repositories/        # accès aux données (requêtes SQL)
 ├── services/            # logique métier (écoles, étudiants, présence)
-└── routes/              # Blueprints Flask (couche HTTP uniquement)
+└── routes/              # Blueprints Flask (couche HTTP) + liens de pagination
 ```
 
 Les routes ne contiennent aucune logique métier : elles lisent la requête, appellent un

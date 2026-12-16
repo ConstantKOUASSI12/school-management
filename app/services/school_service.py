@@ -1,8 +1,9 @@
 from dataclasses import replace
-from typing import List
+from typing import Optional
 
 from app.errors import NotFoundError
 from app.models.school import School
+from app.pagination import Page, PageRequest
 from app.repositories.school_repository import SchoolRepository
 from app.validators.school_validator import validate_school_payload
 
@@ -15,8 +16,8 @@ class SchoolService:
         name = validate_school_payload(payload)
         return self._repository.save(School(name=name))
 
-    def list(self) -> List[School]:
-        return self._repository.list()
+    def list(self, request: PageRequest, name: Optional[str] = None) -> Page[School]:
+        return self._repository.find_page(request, name)
 
     def get(self, school_id: str) -> School:
         school = self._repository.get(school_id)
