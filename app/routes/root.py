@@ -24,7 +24,11 @@ def index():
     return jsonify(
         {
             "name": "School Management API",
-            "links": {"schools": url_for("schools.list_schools")},
+            "links": {
+                "schools": url_for("schools.list_schools"),
+                "documentation": url_for("docs.swagger_ui"),
+                "openapi": url_for("docs.openapi_spec"),
+            },
             "endpoints": _list_endpoints(),
         }
     )
