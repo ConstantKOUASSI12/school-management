@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import List
 
 from app.errors import NotFoundError
@@ -15,13 +16,7 @@ class StudentService:
     def create(self, school_id: str, payload: dict) -> Student:
         school = self._school_service.get(school_id)
         data = validate_student_payload(payload)
-        student = Student(
-            school_id=school.id,
-            first_name=data.first_name,
-            last_name=data.last_name,
-            schedule=data.schedule,
-        )
-        return self._repository.save(student)
+        return self._repository.save(Student(school_id=school.id, **data))
 
     def list(self, school_id: str) -> List[Student]:
         self._school_service.get(school_id)
@@ -33,3 +28,19 @@ class StudentService:
         if student is None or student.school_id != school_id:
             raise NotFoundError(f"Student '{student_id}' not found in school '{school_id}'.")
         return student
+
+    def replace(self, school_id: str, student_id: str, payload: dict) -> Student:
+        """PUT : remplace toutes les données de l'étudiant."""
+        student = self.get(school_id, student_id)
+        data = validate_student_payload(payload)
+        return self._repository.save(replace(student, **data))
+
+    def patch(self, school_id: str, student_id: str, payload: dict) -> Student:
+        """PATCH : ne modifie que les champs fournis."""
+        student = self.get(school_id, student_id)
+        data = validate_student_payload(payload, partial=True)
+        return self._repository.save(replace(student, **data))
+
+    def delete(self, school_id: str, student_id: str) -> None:
+        self.get(school_id, student_id)
+        self._repository.remove(student_id)
