@@ -5,6 +5,8 @@ qui est présent à l'école à un instant donné.
 
 ## Installation et lancement
 
+Prérequis : Python 3.9 ou plus récent (testé avec Python 3.14 et Flask 3.1.3).
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -80,6 +82,8 @@ curl localhost:5000/school/<school_id>/out?at=2026-12-16T18:00
 
 Le planning contient exactement 7 entrées, une par jour (`monday` … `sunday`), avec des heures
 `HH:MM`. Un jour sans cours a `arrival` et `departure` à `null`.
+L'arrivée doit précéder le départ dans la même journée : un horaire de nuit
+(par exemple `22:00` → `06:00`) est refusé avec une erreur `422`.
 
 Réponse de `/in` :
 
@@ -117,6 +121,12 @@ redémarrage. On peut le remplacer par une base de données sans toucher aux ser
 
 ## Workflow Git
 
-- `master` : version rendue
+- `master` : version rendue (branche par défaut)
 - `develop` : branche d'intégration
-- `feature/*` : une branche par fonctionnalité, fusionnée dans `develop` avec `--no-ff`
+- `feature/project-structure`, `feature/school`, `feature/student`, `feature/presence` :
+  une branche par fonctionnalité demandée par l'énoncé
+
+Chaque fonctionnalité a été développée sur sa propre branche puis fusionnée dans `develop`
+avec `--no-ff`, puis `develop` dans `master`. Les branches des ajouts suivants (modification
+et suppression, Swagger, correctifs) ont été supprimées après leur fusion : leur nom reste
+visible dans les commits de fusion (`git log --graph`).
