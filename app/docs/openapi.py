@@ -62,7 +62,11 @@ SCHEMAS = {
     },
     "DailySchedule": {
         "type": "object",
-        "description": "Horaires théoriques d'un jour. `arrival` et `departure` à null = pas de cours ce jour-là.",
+        "description": (
+            "Horaires théoriques d'un jour. `arrival` et `departure` à null = pas de cours ce jour-là. "
+            "`arrival` doit être strictement avant `departure` dans la même journée "
+            "(un horaire de nuit comme 22:00 → 06:00 est refusé)."
+        ),
         "required": ["day", "arrival", "departure"],
         "properties": {
             "day": {"type": "string", "enum": list(WEEKDAYS)},
