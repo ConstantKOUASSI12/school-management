@@ -1,5 +1,6 @@
 """Spécification OpenAPI 3 de l'API, servie sur /openapi.json et affichée par Swagger UI sur /docs."""
 from app.models.student import WEEKDAYS
+from app.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 
 
 def _ref(name: str) -> dict:
@@ -27,7 +28,39 @@ LOCATION_HEADER = {
 
 TIME = {"type": "string", "pattern": "^\\d{2}:\\d{2}$", "nullable": True, "example": "08:00"}
 
+def _paginated(items_key: str, items_schema: dict, **fields: dict) -> dict:
+    """Schéma d'une liste paginée : champs propres + count, page, liens."""
+    return {
+        "type": "object",
+        "properties": {
+            **fields,
+            "count": {"type": "integer", "description": "Nombre total de résultats.", "example": 25},
+            "page": {"type": "integer", "example": 2},
+            "page_size": {"type": "integer", "example": DEFAULT_PAGE_SIZE},
+            "total_pages": {"type": "integer", "example": 3},
+            items_key: {"type": "array", "items": items_schema},
+            "links": _ref("PaginationLinks"),
+        },
+    }
+
+
 SCHEMAS = {
+    "PageLink": {
+        "type": "object",
+        "nullable": True,
+        "properties": {
+            "uri": {"type": "integer", "description": "Numéro de la page cible.", "example": 3},
+            "url": {"type": "string", "example": "/school?page=3&page_size=10&name=lycee"},
+            "method": {"type": "string", "enum": ["GET"]},
+        },
+    },
+    "PaginationLinks": {
+        "type": "object",
+        "description": "Liens de navigation ; `previous` / `next` valent null s'ils n'existent pas.",
+        "properties": {
+            name: _ref("PageLink") for name in ("self", "first", "previous", "next", "last")
+        },
+    },
     "Error": {
         "type": "object",
         "required": ["error", "message"],
@@ -53,13 +86,7 @@ SCHEMAS = {
             "name": {"type": "string", "example": "ESATIC"},
         },
     },
-    "SchoolList": {
-        "type": "object",
-        "properties": {
-            "count": {"type": "integer", "example": 1},
-            "schools": {"type": "array", "items": _ref("School")},
-        },
-    },
+    "SchoolList": _paginated("schools", _ref("School")),
     "DailySchedule": {
         "type": "object",
         "description": (
@@ -114,42 +141,50 @@ SCHEMAS = {
             "schedule": _ref("Schedule"),
         },
     },
-    "StudentList": {
-        "type": "object",
-        "properties": {
-            "school_id": {"type": "string", "format": "uuid"},
-            "count": {"type": "integer", "example": 1},
-            "students": {"type": "array", "items": _ref("Student")},
-        },
-    },
-    "PresenceReport": {
-        "type": "object",
-        "properties": {
-            "school_id": {"type": "string", "format": "uuid"},
-            "status": {"type": "string", "enum": ["in", "out"]},
-            "at": {"type": "string", "format": "date-time", "example": "2026-12-16T10:00:00"},
-            "count": {"type": "integer", "example": 1},
-            "students": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "string", "format": "uuid"},
-                        "first_name": {"type": "string"},
-                        "last_name": {"type": "string"},
-                        "today": _ref("DailySchedule"),
-                    },
-                },
+    "StudentList": _paginated(
+        "students", _ref("Student"), school_id={"type": "string", "format": "uuid"}
+    ),
+    "PresenceReport": _paginated(
+        "students",
+        {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "format": "uuid"},
+                "first_name": {"type": "string"},
+                "last_name": {"type": "string"},
+                "today": _ref("DailySchedule"),
             },
         },
-    },
+        school_id={"type": "string", "format": "uuid"},
+        status={"type": "string", "enum": ["in", "out"]},
+        at={"type": "string", "format": "date-time", "example": "2026-12-16T10:00:00"},
+    ),
 }
+
+PAGE_PARAMETERS = [
+    {"$ref": "#/components/parameters/Page"},
+    {"$ref": "#/components/parameters/PageSize"},
+]
+
+
+def _contains_filter(name: str, description: str) -> dict:
+    return {
+        "name": name,
+        "in": "query",
+        "required": False,
+        "description": f"{description} (contient, insensible à la casse). Repris dans les liens.",
+        "schema": {"type": "string"},
+    }
+
 
 AT_PARAMETER = {
     "name": "at",
     "in": "query",
     "required": False,
-    "description": "Instant à évaluer (ISO 8601). Par défaut : heure de réception de la requête.",
+    "description": (
+        "Instant à évaluer (ISO 8601). Par défaut : heure de réception de la requête. "
+        "Les liens de pagination reprennent l'instant utilisé."
+    ),
     "schema": {"type": "string", "format": "date-time", "example": "2026-12-16T10:30:00"},
 }
 
@@ -160,7 +195,7 @@ def _presence(status: str, summary: str) -> dict:
             "tags": ["Presence"],
             "summary": summary,
             "operationId": f"students_{status}",
-            "parameters": [SCHOOL_ID, AT_PARAMETER],
+            "parameters": [SCHOOL_ID, AT_PARAMETER, *PAGE_PARAMETERS],
             "responses": {
                 "200": _json(_ref("PresenceReport"), "Nombre et liste des étudiants."),
                 "400": _error("BadRequest"),
@@ -196,7 +231,11 @@ PATHS = {
             "tags": ["Schools"],
             "summary": "Lister les écoles",
             "operationId": "list_schools",
-            "responses": {"200": _json(_ref("SchoolList"), "Liste des écoles.")},
+            "parameters": [_contains_filter("name", "Filtre sur le nom"), *PAGE_PARAMETERS],
+            "responses": {
+                "200": _json(_ref("SchoolList"), "Page d'écoles."),
+                "400": _error("BadRequest"),
+            },
         },
     },
     "/school/{school_id}": {
@@ -257,8 +296,14 @@ PATHS = {
             "tags": ["Students"],
             "summary": "Lister les étudiants d'une école",
             "operationId": "list_students",
+            "parameters": [
+                _contains_filter("first_name", "Filtre sur le prénom"),
+                _contains_filter("last_name", "Filtre sur le nom"),
+                *PAGE_PARAMETERS,
+            ],
             "responses": {
-                "200": _json(_ref("StudentList"), "Liste des étudiants."),
+                "200": _json(_ref("StudentList"), "Page d'étudiants."),
+                "400": _error("BadRequest"),
                 "404": _error("NotFound"),
             },
         },
@@ -332,6 +377,25 @@ def build_openapi_spec() -> dict:
         "components": {
             "schemas": SCHEMAS,
             "parameters": {
+                "Page": {
+                    "name": "page",
+                    "in": "query",
+                    "required": False,
+                    "description": "Numéro de page (à partir de 1).",
+                    "schema": {"type": "integer", "minimum": 1, "default": 1},
+                },
+                "PageSize": {
+                    "name": "page_size",
+                    "in": "query",
+                    "required": False,
+                    "description": "Nombre de résultats par page.",
+                    "schema": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_PAGE_SIZE,
+                        "default": DEFAULT_PAGE_SIZE,
+                    },
+                },
                 "SchoolId": {
                     "name": "school_id",
                     "in": "path",
@@ -346,7 +410,7 @@ def build_openapi_spec() -> dict:
                 },
             },
             "responses": {
-                "BadRequest": _json(_ref("Error"), "Requête mal formée (JSON invalide, paramètre `at` invalide…)."),
+                "BadRequest": _json(_ref("Error"), "Requête mal formée (JSON invalide, paramètre `at`, `page` ou `page_size` invalide…)."),
                 "NotFound": _json(_ref("Error"), "Ressource introuvable."),
                 "UnsupportedMediaType": _json(_ref("Error"), "Le Content-Type doit être application/json."),
                 "ValidationError": _json(_ref("Error"), "Données invalides (détail par champ dans `details`)."),

@@ -38,3 +38,9 @@ class Database:
     def init_schema(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def contains_pattern(value: str) -> str:
+    """Motif LIKE « contient » où %, _ et \\ saisis par l'utilisateur restent littéraux."""
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
