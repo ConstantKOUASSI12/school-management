@@ -4,14 +4,12 @@ from typing import List
 from app.errors import NotFoundError
 from app.models.school import School
 from app.repositories.school_repository import SchoolRepository
-from app.repositories.student_repository import StudentRepository
 from app.validators.school_validator import validate_school_payload
 
 
 class SchoolService:
-    def __init__(self, repository: SchoolRepository, student_repository: StudentRepository):
+    def __init__(self, repository: SchoolRepository):
         self._repository = repository
-        self._student_repository = student_repository
 
     def create(self, payload: dict) -> School:
         name = validate_school_payload(payload)
@@ -32,7 +30,6 @@ class SchoolService:
         return self._repository.save(replace(school, name=name))
 
     def delete(self, school_id: str) -> None:
-        """Supprime l'école et, en cascade, tous ses étudiants."""
+        """Supprime l'école et, en cascade, tous ses étudiants (contrainte ON DELETE CASCADE)."""
         self.get(school_id)
-        self._student_repository.remove_by_school(school_id)
         self._repository.remove(school_id)
