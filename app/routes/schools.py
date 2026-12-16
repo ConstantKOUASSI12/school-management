@@ -2,6 +2,7 @@
 from flask import Blueprint, jsonify, url_for
 
 from app.container import get_container
+from app.routes.pagination import get_filters, get_page_request, paginated_body
 from app.routes.utils import get_json_body
 
 schools_bp = Blueprint("schools", __name__, url_prefix="/school")
@@ -18,8 +19,11 @@ def create_school():
 
 @schools_bp.get("")
 def list_schools():
-    schools = get_container().school_service.list()
-    return jsonify({"count": len(schools), "schools": [s.to_dict() for s in schools]})
+    filters = get_filters("name")
+    page = get_container().school_service.list(get_page_request(), **filters)
+    return jsonify(
+        paginated_body(page, "schools", (s.to_dict() for s in page.items), link_args=filters)
+    )
 
 
 @schools_bp.get("/<school_id>")

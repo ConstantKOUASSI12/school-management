@@ -1,8 +1,9 @@
 from datetime import datetime, time
 from typing import Dict, List, Optional
 
-from app.database import Database
+from app.database import Database, contains_pattern
 from app.models.student import WEEKDAYS, DailySchedule, Student
+from app.pagination import Page, PageRequest
 
 TIME_FORMAT = "%H:%M"
 
@@ -51,22 +52,46 @@ class StudentRepository:
         return students[0] if students else None
 
     def list_by_school(self, school_id: str) -> List[Student]:
+        """Tous les étudiants de l'école (sans pagination)."""
         return self._find("WHERE school_id = ?", (school_id,))
+
+    def find_page_by_school(
+        self, school_id: str, request: PageRequest, filters: Dict[str, str]
+    ) -> Page[Student]:
+        """Page d'étudiants de l'école ; `filters` : first_name / last_name (contient)."""
+        conditions = ["school_id = ?"]
+        params: list = [school_id]
+        for column in ("first_name", "last_name"):
+            if filters.get(column):
+                conditions.append(f"{column} LIKE ? ESCAPE '\\'")
+                params.append(contains_pattern(filters[column]))
+        where = "WHERE " + " AND ".join(conditions)
+
+        with self._db.connect() as connection:
+            total = connection.execute(
+                f"SELECT COUNT(*) FROM students {where}", params
+            ).fetchone()[0]
+        students = self._find(where, tuple(params), limit=request.page_size, offset=request.offset)
+        return Page(items=students, total=total, request=request)
 
     def remove(self, student_id: str) -> None:
         """Supprime l'étudiant ; son planning suit (ON DELETE CASCADE)."""
         with self._db.connect() as connection:
             connection.execute("DELETE FROM students WHERE id = ?", (student_id,))
 
-    def _find(self, where: str, params: tuple) -> List[Student]:
+    def _find(
+        self, where: str, params: tuple, limit: Optional[int] = None, offset: int = 0
+    ) -> List[Student]:
         """Charge les étudiants correspondant au filtre, avec leur planning (2 requêtes)."""
+        selection = f"FROM students {where} ORDER BY rowid"
+        if limit is not None:
+            selection += " LIMIT ? OFFSET ?"
+            params = (*params, limit, offset)
         with self._db.connect() as connection:
-            rows = connection.execute(
-                f"SELECT {STUDENT_COLUMNS} FROM students {where} ORDER BY rowid", params
-            ).fetchall()
+            rows = connection.execute(f"SELECT {STUDENT_COLUMNS} {selection}", params).fetchall()
             schedule_rows = connection.execute(
                 "SELECT student_id, day_index, arrival, departure FROM schedules "
-                f"WHERE student_id IN (SELECT id FROM students {where}) "
+                f"WHERE student_id IN (SELECT id {selection}) "
                 "ORDER BY student_id, day_index",
                 params,
             ).fetchall()
