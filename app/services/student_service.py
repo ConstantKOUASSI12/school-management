@@ -21,7 +21,7 @@ class StudentService:
             last_name=data.last_name,
             schedule=data.schedule,
         )
-        return self._repository.add(student)
+        return self._repository.save(student)
 
     def list(self, school_id: str) -> List[Student]:
         self._school_service.get(school_id)

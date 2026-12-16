@@ -25,3 +25,16 @@ def list_schools():
 @schools_bp.get("/<school_id>")
 def get_school(school_id: str):
     return jsonify(get_container().school_service.get(school_id).to_dict())
+
+
+@schools_bp.route("/<school_id>", methods=["PUT", "PATCH"])
+def update_school(school_id: str):
+    # L'école n'a qu'un attribut : PUT et PATCH ont le même effet.
+    school = get_container().school_service.update(school_id, get_json_body())
+    return jsonify(school.to_dict())
+
+
+@schools_bp.delete("/<school_id>")
+def delete_school(school_id: str):
+    get_container().school_service.delete(school_id)
+    return "", 204

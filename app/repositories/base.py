@@ -15,7 +15,8 @@ class InMemoryRepository(Generic[T]):
         self._items: Dict[str, T] = {}
         self._lock = Lock()
 
-    def add(self, item: T) -> T:
+    def save(self, item: T) -> T:
+        """Crée ou remplace l'élément portant le même identifiant."""
         with self._lock:
             self._items[item.id] = item
         return item
@@ -27,3 +28,7 @@ class InMemoryRepository(Generic[T]):
     def list(self) -> List[T]:
         with self._lock:
             return list(self._items.values())
+
+    def remove(self, item_id: str) -> None:
+        with self._lock:
+            self._items.pop(item_id, None)
