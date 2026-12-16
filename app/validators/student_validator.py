@@ -1,5 +1,4 @@
 """Validation des données d'entrée d'un étudiant."""
-from dataclasses import dataclass
 from datetime import datetime, time
 from typing import Any, Dict, Optional, Tuple
 
@@ -9,11 +8,7 @@ from app.models.student import WEEKDAYS, DailySchedule
 TIME_FORMAT = "%H:%M"
 
 
-@dataclass(frozen=True)
-class StudentInput:
-    first_name: str
-    last_name: str
-    schedule: Tuple[DailySchedule, ...]
+STUDENT_FIELDS = ("first_name", "last_name", "schedule")
 
 
 def _parse_time(value: Any) -> Optional[time]:
@@ -78,13 +73,27 @@ def _validate_schedule(payload: dict, errors: Dict[str, Any]) -> Tuple[DailySche
     return tuple(sorted(valid_days, key=lambda d: WEEKDAYS.index(d.day)))
 
 
-def validate_student_payload(payload: dict) -> StudentInput:
-    """Valide le corps de création d'un étudiant (toutes les erreurs sont regroupées)."""
+def validate_student_payload(payload: dict, partial: bool = False) -> Dict[str, Any]:
+    """Valide le corps d'une requête étudiant et renvoie les champs nettoyés.
+
+    - partial=False (POST, PUT) : tous les champs sont obligatoires.
+    - partial=True (PATCH) : seuls les champs présents sont validés et renvoyés.
+    Toutes les erreurs sont regroupées dans une seule réponse 422.
+    """
+    if partial and not any(field in payload for field in STUDENT_FIELDS):
+        raise ValidationError(
+            "Invalid student payload.",
+            {"body": f"At least one of {', '.join(STUDENT_FIELDS)} must be provided."},
+        )
+
     errors: Dict[str, Any] = {}
-    first_name = _validate_name(payload, "first_name", errors)
-    last_name = _validate_name(payload, "last_name", errors)
-    schedule = _validate_schedule(payload, errors)
+    data: Dict[str, Any] = {}
+    for field in ("first_name", "last_name"):
+        if not partial or field in payload:
+            data[field] = _validate_name(payload, field, errors)
+    if not partial or "schedule" in payload:
+        data["schedule"] = _validate_schedule(payload, errors)
 
     if errors:
         raise ValidationError("Invalid student payload.", errors)
-    return StudentInput(first_name=first_name, last_name=last_name, schedule=schedule)
+    return data
