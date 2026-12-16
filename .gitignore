@@ -224,3 +224,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 enonce.txt
+# Énoncé du projet (non versionné)
+enonce.txt

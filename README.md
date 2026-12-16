@@ -1,0 +1,99 @@
+# School Management API
+
+API REST en Python / Flask pour gérer des écoles, leurs étudiants et savoir
+qui est présent à l'école à un instant donné.
+
+## Installation et lancement
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python run.py            # http://127.0.0.1:5000
+```
+
+## Endpoints
+
+| Méthode | URI | Description | Codes |
+|---|---|---|---|
+| POST | `/school` | Créer une école | 201, 415, 422 |
+| GET | `/school` | Lister les écoles | 200 |
+| GET | `/school/<school_id>` | Consulter une école | 200, 404 |
+| POST | `/school/<school_id>/student` | Créer un étudiant | 201, 404, 415, 422 |
+| GET | `/school/<school_id>/student` | Lister les étudiants de l'école | 200, 404 |
+| GET | `/school/<school_id>/student/<student_id>` | Consulter un étudiant | 200, 404 |
+| GET | `/school/<school_id>/in` | Étudiants présents (déjà arrivés et pas encore partis) | 200, 400, 404 |
+| GET | `/school/<school_id>/out` | Étudiants absents (pas encore arrivés ou déjà partis) | 200, 400, 404 |
+
+Les créations renvoient `201 Created` avec un en-tête `Location` pointant vers la ressource.
+Les erreurs sont toujours renvoyées en JSON : `{"error": "...", "message": "...", "details": {...}}`.
+
+`/in` et `/out` utilisent l'heure de réception de la requête. Le paramètre optionnel
+`?at=2026-12-16T10:30` (ISO 8601) permet d'interroger un autre instant.
+
+Un étudiant est présent si `arrival <= heure < departure` pour le jour de la semaine concerné.
+
+## Exemples
+
+```bash
+curl -X POST localhost:5000/school -H 'Content-Type: application/json' \
+     -d '{"name": "ESATIC"}'
+
+curl -X POST localhost:5000/school/<school_id>/student -H 'Content-Type: application/json' -d '{
+  "first_name": "Jean",
+  "last_name": "Kouassi",
+  "schedule": [
+    {"day": "monday",    "arrival": "08:00", "departure": "17:00"},
+    {"day": "tuesday",   "arrival": "08:00", "departure": "17:00"},
+    {"day": "wednesday", "arrival": "08:00", "departure": "12:00"},
+    {"day": "thursday",  "arrival": "08:00", "departure": "17:00"},
+    {"day": "friday",    "arrival": "08:00", "departure": "17:00"},
+    {"day": "saturday",  "arrival": null,    "departure": null},
+    {"day": "sunday",    "arrival": null,    "departure": null}
+  ]
+}'
+
+curl localhost:5000/school/<school_id>/in
+curl localhost:5000/school/<school_id>/out?at=2026-12-16T18:00
+```
+
+Le planning contient exactement 7 entrées, une par jour (`monday` … `sunday`), avec des heures
+`HH:MM`. Un jour sans cours a `arrival` et `departure` à `null`.
+
+Réponse de `/in` :
+
+```json
+{
+  "school_id": "…",
+  "status": "in",
+  "at": "2026-12-16T10:00:00",
+  "count": 1,
+  "students": [
+    {"id": "…", "first_name": "Jean", "last_name": "Kouassi",
+     "today": {"day": "wednesday", "arrival": "08:00", "departure": "12:00"}}
+  ]
+}
+```
+
+## Architecture
+
+```
+app/
+├── __init__.py          # application factory create_app()
+├── container.py         # injection de dépendances (dépôts → services)
+├── errors.py            # exceptions métier + gestionnaires d'erreurs JSON
+├── models/              # entités : School, Student, DailySchedule
+├── validators/          # validation des corps de requête
+├── repositories/        # stockage en mémoire (thread-safe)
+├── services/            # logique métier (écoles, étudiants, présence)
+└── routes/              # Blueprints Flask (couche HTTP uniquement)
+```
+
+Les routes ne contiennent aucune logique métier : elles lisent la requête, appellent un
+service et sérialisent la réponse. Le stockage est en mémoire : les données sont perdues au
+redémarrage. On peut le remplacer par une base de données sans toucher aux services.
+
+## Workflow Git
+
+- `master` : version rendue
+- `develop` : branche d'intégration
+- `feature/*` : une branche par fonctionnalité, fusionnée dans `develop` avec `--no-ff`
