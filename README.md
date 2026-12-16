@@ -15,17 +15,26 @@ python run.py            # http://127.0.0.1:5000
 
 | Méthode | URI | Description | Codes |
 |---|---|---|---|
+| GET | `/` | Point d'entrée : liste des ressources et endpoints | 200 |
 | POST | `/school` | Créer une école | 201, 415, 422 |
 | GET | `/school` | Lister les écoles | 200 |
 | GET | `/school/<school_id>` | Consulter une école | 200, 404 |
+| PUT / PATCH | `/school/<school_id>` | Modifier le nom d'une école | 200, 404, 415, 422 |
+| DELETE | `/school/<school_id>` | Supprimer une école et ses étudiants | 204, 404 |
 | POST | `/school/<school_id>/student` | Créer un étudiant | 201, 404, 415, 422 |
 | GET | `/school/<school_id>/student` | Lister les étudiants de l'école | 200, 404 |
 | GET | `/school/<school_id>/student/<student_id>` | Consulter un étudiant | 200, 404 |
+| PUT | `/school/<school_id>/student/<student_id>` | Remplacer toutes les données d'un étudiant | 200, 404, 415, 422 |
+| PATCH | `/school/<school_id>/student/<student_id>` | Modifier seulement les champs envoyés | 200, 404, 415, 422 |
+| DELETE | `/school/<school_id>/student/<student_id>` | Supprimer un étudiant | 204, 404 |
 | GET | `/school/<school_id>/in` | Étudiants présents (déjà arrivés et pas encore partis) | 200, 400, 404 |
 | GET | `/school/<school_id>/out` | Étudiants absents (pas encore arrivés ou déjà partis) | 200, 400, 404 |
 
-Les créations renvoient `201 Created` avec un en-tête `Location` pointant vers la ressource.
+Les créations renvoient `201 Created` avec un en-tête `Location` pointant vers la ressource,
+les suppressions `204 No Content`.
 Les erreurs sont toujours renvoyées en JSON : `{"error": "...", "message": "...", "details": {...}}`.
+Une méthode non autorisée renvoie `405` avec l'en-tête `Allow` listant les méthodes acceptées.
+Les URI fonctionnent avec ou sans `/` final (`/school` et `/school/` sont équivalents).
 
 `/in` et `/out` utilisent l'heure de réception de la requête. Le paramètre optionnel
 `?at=2026-12-16T10:30` (ISO 8601) permet d'interroger un autre instant.
@@ -51,6 +60,11 @@ curl -X POST localhost:5000/school/<school_id>/student -H 'Content-Type: applica
     {"day": "sunday",    "arrival": null,    "departure": null}
   ]
 }'
+
+curl -X PATCH localhost:5000/school/<school_id>/student/<student_id> \
+     -H 'Content-Type: application/json' -d '{"first_name": "Paul"}'
+
+curl -X DELETE localhost:5000/school/<school_id>/student/<student_id>
 
 curl localhost:5000/school/<school_id>/in
 curl localhost:5000/school/<school_id>/out?at=2026-12-16T18:00
