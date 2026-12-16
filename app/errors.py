@@ -1,7 +1,7 @@
 """Exceptions métier et gestionnaires d'erreurs renvoyant du JSON."""
 from typing import Any, Optional
 
-from flask import Flask, jsonify
+from flask import Flask, json, jsonify
 from werkzeug.exceptions import HTTPException
 
 
@@ -50,8 +50,14 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(error: HTTPException):
-        body = {
-            "error": (error.name or "error").lower().replace(" ", "_"),
-            "message": error.description,
-        }
-        return jsonify(body), error.code
+        # On repart de la réponse Werkzeug pour conserver ses en-têtes
+        # (ex. `Allow` sur une 405) et on remplace seulement le corps par du JSON.
+        response = error.get_response()
+        response.data = json.dumps(
+            {
+                "error": (error.name or "error").lower().replace(" ", "_"),
+                "message": error.description,
+            }
+        )
+        response.content_type = "application/json"
+        return response
