@@ -11,11 +11,19 @@ pip install -r requirements.txt
 python run.py            # http://127.0.0.1:5000
 ```
 
+## Documentation interactive (Swagger)
+
+- **Swagger UI** : http://127.0.0.1:5000/docs — tester chaque endpoint depuis le navigateur
+  (bouton « Try it out »). La page charge Swagger UI depuis un CDN : une connexion Internet est nécessaire.
+- **Spécification OpenAPI 3** : http://127.0.0.1:5000/openapi.json — importable dans Postman, Insomnia…
+
 ## Endpoints
 
 | Méthode | URI | Description | Codes |
 |---|---|---|---|
 | GET | `/` | Point d'entrée : liste des ressources et endpoints | 200 |
+| GET | `/docs` | Documentation Swagger UI | 200 |
+| GET | `/openapi.json` | Spécification OpenAPI 3 | 200 |
 | POST | `/school` | Créer une école | 201, 415, 422 |
 | GET | `/school` | Lister les écoles | 200 |
 | GET | `/school/<school_id>` | Consulter une école | 200, 404 |
@@ -95,6 +103,7 @@ app/
 ├── __init__.py          # application factory create_app()
 ├── container.py         # injection de dépendances (dépôts → services)
 ├── errors.py            # exceptions métier + gestionnaires d'erreurs JSON
+├── docs/                # spécification OpenAPI (Swagger)
 ├── models/              # entités : School, Student, DailySchedule
 ├── validators/          # validation des corps de requête
 ├── repositories/        # stockage en mémoire (thread-safe)
