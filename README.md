@@ -26,6 +26,13 @@ lancement, avec le schéma décrit dans `app/schema.sql` :
 | `schedules` | `student_id` → `students`, `day_index` (0 = lundi … 6 = dimanche), `arrival`, `departure` |
 
 Supprimer une école supprime ses étudiants et leurs plannings (`ON DELETE CASCADE`).
+Données de démonstration (5 écoles, 125 étudiants aux horaires variés) :
+
+```bash
+python seed.py            # ajoute les données
+python seed.py --reset    # vide la base puis la peuple
+```
+
 Pour utiliser un autre fichier : `DATABASE_PATH=/chemin/vers/base.db python run.py`
 (`DATABASE_PATH=:memory:` pour une base temporaire en mémoire).
 
@@ -168,6 +175,8 @@ app/
 ├── repositories/        # accès aux données (requêtes SQL)
 ├── services/            # logique métier (écoles, étudiants, présence)
 └── routes/              # Blueprints Flask (couche HTTP) + liens de pagination
+run.py                   # lancement du serveur
+seed.py                  # données de démonstration
 ```
 
 Les routes ne contiennent aucune logique métier : elles lisent la requête, appellent un
