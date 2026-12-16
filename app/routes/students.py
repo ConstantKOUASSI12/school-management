@@ -33,3 +33,21 @@ def list_students(school_id: str):
 @students_bp.get("/<student_id>")
 def get_student(school_id: str, student_id: str):
     return jsonify(get_container().student_service.get(school_id, student_id).to_dict())
+
+
+@students_bp.put("/<student_id>")
+def replace_student(school_id: str, student_id: str):
+    student = get_container().student_service.replace(school_id, student_id, get_json_body())
+    return jsonify(student.to_dict())
+
+
+@students_bp.patch("/<student_id>")
+def patch_student(school_id: str, student_id: str):
+    student = get_container().student_service.patch(school_id, student_id, get_json_body())
+    return jsonify(student.to_dict())
+
+
+@students_bp.delete("/<student_id>")
+def delete_student(school_id: str, student_id: str):
+    get_container().student_service.delete(school_id, student_id)
+    return "", 204
