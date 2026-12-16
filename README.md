@@ -13,6 +13,22 @@ pip install -r requirements.txt
 python run.py            # http://127.0.0.1:5000
 ```
 
+## Base de données
+
+Les données sont stockées dans une base **SQLite** (module `sqlite3` de Python, aucune
+dépendance en plus). Le fichier `instance/school.db` est créé automatiquement au premier
+lancement, avec le schéma décrit dans `app/schema.sql` :
+
+| Table | Contenu |
+|---|---|
+| `schools` | `id`, `name` |
+| `students` | `id`, `school_id` → `schools`, `first_name`, `last_name` |
+| `schedules` | `student_id` → `students`, `day_index` (0 = lundi … 6 = dimanche), `arrival`, `departure` |
+
+Supprimer une école supprime ses étudiants et leurs plannings (`ON DELETE CASCADE`).
+Pour utiliser un autre fichier : `DATABASE_PATH=/chemin/vers/base.db python run.py`
+(`DATABASE_PATH=:memory:` pour une base temporaire en mémoire).
+
 ## Documentation interactive (Swagger)
 
 - **Swagger UI** : http://127.0.0.1:5000/docs — tester chaque endpoint depuis le navigateur
@@ -107,17 +123,19 @@ app/
 ├── __init__.py          # application factory create_app()
 ├── container.py         # injection de dépendances (dépôts → services)
 ├── errors.py            # exceptions métier + gestionnaires d'erreurs JSON
+├── database.py          # connexion SQLite et création du schéma
+├── schema.sql           # tables schools, students, schedules
 ├── docs/                # spécification OpenAPI (Swagger)
 ├── models/              # entités : School, Student, DailySchedule
 ├── validators/          # validation des corps de requête
-├── repositories/        # stockage en mémoire (thread-safe)
+├── repositories/        # accès aux données (requêtes SQL)
 ├── services/            # logique métier (écoles, étudiants, présence)
 └── routes/              # Blueprints Flask (couche HTTP uniquement)
 ```
 
 Les routes ne contiennent aucune logique métier : elles lisent la requête, appellent un
-service et sérialisent la réponse. Le stockage est en mémoire : les données sont perdues au
-redémarrage. On peut le remplacer par une base de données sans toucher aux services.
+service et sérialisent la réponse. Seuls les dépôts (`repositories/`) connaissent SQLite : on
+peut changer de base de données sans toucher aux services ni aux routes.
 
 ## Workflow Git
 
