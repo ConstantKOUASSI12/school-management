@@ -20,8 +20,9 @@ class Container:
 
 
 def build_container(clock: Callable[[], datetime]) -> Container:
-    school_service = SchoolService(SchoolRepository())
-    student_service = StudentService(StudentRepository(), school_service)
+    student_repository = StudentRepository()
+    school_service = SchoolService(SchoolRepository(), student_repository)
+    student_service = StudentService(student_repository, school_service)
     presence_service = PresenceService(student_service, clock)
     return Container(
         school_service=school_service,
